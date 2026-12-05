@@ -128,8 +128,8 @@ const T = {
     flash:{t:"Qual wannado?", h:"Envia um print do desenho, do Instagram ou do site.", upload:"Print do wannado", text:"Nome ou link"},
     idea:{t:"Conta-me a tua ideia.", h:"Elementos, imagens, uma história, uma sensação. Quanto mais, melhor."},
     about:{t:"Fala-me um pouco de ti.", h:"O que lês, colecionas, o que te importa? Não há respostas erradas."},
-    styles:{t:"Que estilos te atraem mais?", h:"Escolhe até 3.", o:{fineline:"Fine line",collage:"Colagem",realism:"Realismo a cores",blackwork:"Blackwork",illustrative:"Ilustrativo"}},
-    topics:{t:"Que temas te dizem mais?", h:"Escolhe um ou vários.", o:{nature:"Natureza e terra",personal:"Pessoal e quotidiano",mind:"Mente e espírito",politics:"Política e atualidade",arts:"Artes e cultura",science:"Ciência e símbolos"}},
+    styles:{t:"Que estilos te atraem mais?", h:"Escolhe até 3. Se nenhum encaixa, diz-me por palavras tuas.", o:{fineline:"Fine line",collage:"Colagem",realism:"Realismo a cores",blackwork:"Blackwork",illustrative:"Ilustrativo",open:"Ainda não sei. Deixo contigo.",other:"Outro estilo"}, other:"Qual? Descreve à tua maneira."},
+    topics:{t:"Que temas te dizem mais?", h:"Escolhe um ou vários. Se nenhum encaixa, diz-me por palavras tuas.", o:{nature:["Natureza e terra","Animais, plantas, paisagens"],personal:["Pessoal e quotidiano","Objetos, lugares, memórias"],mind:["Mente e espírito","Sonhos, emoções, crenças"],politics:["Política e atualidade","Causas, protesto, o mundo agora"],arts:["Artes e cultura","Livros, filmes, música"],science:["Ciência e símbolos","Anatomia, astronomia, alquimia"],open:"Ainda não sei. Deixo contigo.",other:"Outro tema"}, other:"Qual? Uma palavra chega."},
     colour:{t:"A cores ou preto e cinza?", o:{colour:"A cores",bw:"Preto e cinza",open:"Aceito sugestões"}},
     refs:{t:"Referências", h:"Tatuagens, arte, livros, filmes, esboços. Não é para copiar: é o que te dá a sensação certa."},
     place:{t:"Em que parte do corpo, e mais ou menos que tamanho?", h:"Ex.: perna esquerda, uns 15 cm."},
@@ -160,8 +160,8 @@ const T = {
     flash:{t:"Which wannado?", h:"Send a screenshot of the design, from Instagram or the website.", upload:"Screenshot of the wannado", text:"Name or link"},
     idea:{t:"Tell me your idea.", h:"Elements, images, a story, a feeling. More detail helps."},
     about:{t:"Tell me a bit about you.", h:"What you read, collect, care about. No wrong answers."},
-    styles:{t:"Which styles draw you most?", h:"Pick up to 3.", o:{fineline:"Fine line",collage:"Collage",realism:"Colour realism",blackwork:"Blackwork",illustrative:"Illustrative"}},
-    topics:{t:"Which topics speak to you?", h:"Pick one or several.", o:{nature:"Nature & earth",personal:"Personal & everyday",mind:"Mind & spirit",politics:"Politics & news",arts:"Arts & culture",science:"Science & symbols"}},
+    styles:{t:"Which styles draw you most?", h:"Pick up to 3. If none fit, tell me in your own words.", o:{fineline:"Fine line",collage:"Collage",realism:"Colour realism",blackwork:"Blackwork",illustrative:"Illustrative",open:"Not sure yet. I'll leave it to you.",other:"Another style"}, other:"Which one? Describe it your way."},
+    topics:{t:"Which topics speak to you?", h:"Pick one or several. If none fit, tell me in your own words.", o:{nature:["Nature & earth","Animals, plants, landscapes"],personal:["Personal & everyday","Objects, places, memories"],mind:["Mind & spirit","Dreams, feelings, beliefs"],politics:["Politics & news","Causes, protest, the world right now"],arts:["Arts & culture","Books, films, music"],science:["Science & symbols","Anatomy, astronomy, alchemy"],open:"Not sure yet. I'll leave it to you.",other:"Another topic"}, other:"Which one? A word is enough."},
     colour:{t:"Colour or black and grey?", o:{colour:"Colour",bw:"Black and grey",open:"Open to suggestions"}},
     refs:{t:"References", h:"Tattoos, art, books, films, sketches. Not to copy: whatever gives the right feeling."},
     place:{t:"Where on your body, and roughly what size?", h:"E.g. left calf, about 15 cm."},
@@ -187,8 +187,8 @@ const STEPS = [
   {id:"flash", show:isFlash, fields:[{k:"flashFiles",type:"files",req:true,label:"upload"},{k:"flashText",type:"text",label:"text",opt:true}]},
   {id:"idea", show:isIdea, fields:[{k:"idea",type:"textarea",req:true}]},
   {id:"about", show:isGuide, fields:[{k:"about",type:"textarea",req:true}]},
-  {id:"styles", show:isGuide, fields:[{k:"styles",type:"check",max:3,opt:true}]},
-  {id:"topics", show:isGuide, fields:[{k:"topics",type:"check",opt:true}]},
+  {id:"styles", show:isGuide, fields:[{k:"styles",type:"check",max:3,opt:true},{k:"stylesOther",type:"text",label:"other",opt:true,showIf:a=>(a.styles||[]).includes("other")}]},
+  {id:"topics", show:isGuide, fields:[{k:"topics",type:"check",opt:true},{k:"topicsOther",type:"text",label:"other",opt:true,showIf:a=>(a.topics||[]).includes("other")}]},
   {id:"colour", show:a=>!isFlash(a), fields:[{k:"colour",type:"radio",req:true}]},
   {id:"refs", show:a=>!isFlash(a), fields:[{k:"refFiles",type:"files",opt:true}]},
   {id:"place", fields:[{k:"placement",type:"text",req:true}]},
@@ -282,8 +282,12 @@ function renderField(f, C, L){
         $("#error").textContent="";
         if (multi){
           const cur = new Set(A[f.k]||[]);
+          if (input.checked && val==="open"){ A[f.k]=["open"]; return render(); } // "leave it to you" stands alone
+          if (input.checked) cur.delete("open");
           if (input.checked){ if (f.max && cur.size>=f.max){ input.checked=false; $("#error").textContent=L.pickMax(f.max); return; } cur.add(val);} else cur.delete(val);
+          const hadOpen = (A[f.k]||[]).includes("open");
           A[f.k]=[...cur]; lab.classList.toggle("on", input.checked);
+          if (val==="other" || hadOpen) return render(); // show or hide the "in your own words" box
         } else {
           A[f.k]=val; g.querySelectorAll(".choice").forEach(c=>c.classList.toggle("on", c.contains(input)));
           if (f.k==="kind"||f.k==="source") { /* branching or conditional field: redraw */ render(); if (f.k==="kind") setTimeout(()=>go(1), 220); return; }
@@ -351,6 +355,12 @@ async function prepare(file){
 }
 function toB64(blob, type, name){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res({name,type,data:String(r.result).split(",")[1]}); r.onerror=rej; r.readAsDataURL(blob); }); }
 
+/* Styles/topics go to Vee in English labels, with the client's own words for "another". */
+function picks(k){
+  const o = T.en[k].o, words = (A[k+"Other"]||"").trim();
+  return (A[k]||[]).map(v => v==="other" ? (words ? "Other: "+words : "Other (no details)") : v==="open" ? "Not sure, leaves it to Vee" : [].concat(o[v])[0]).join(", ");
+}
+
 async function submit(){
   const L = t(); const btn = $("#next");
   if (!CONFIG.endpoint){ preview = true; done = true; $(".nav").hidden = true; $("#bar").style.width="100%"; render(); return; }
@@ -363,7 +373,7 @@ async function submit(){
         email:(A.email||"").trim(), name:(A.name||"").trim(), pronouns:A.pronouns||"",
         where:A.where, live:A.live, kind:A.kind,
         flash:s?A.flashText||"":"", idea:A.kind==="idea"?A.idea||"":"", about:A.kind==="guide"?A.about||"":"",
-        styles:A.kind==="guide"?(A.styles||[]).join(", "):"", topics:A.kind==="guide"?(A.topics||[]).join(", "):"",
+        styles:A.kind==="guide"?picks("styles"):"", topics:A.kind==="guide"?picks("topics"):"",
         colour:s?"":A.colour||"", placement:A.placement||"", when:A.when, dates:A.dates||"", budget:A.budget,
         source:A.source, sourceDetail:["instagram","friend","event","other"].includes(A.source)||params.get("from")?A.sourceDetail||"":"",
         instagram:A.instagram||""
