@@ -6,20 +6,18 @@
 <title>Vee Tattoo Request</title>
 <meta name="description" content="Pedido de tatuagem / Tattoo request — Vee Mateus, Almada &amp; Oslo">
 <meta name="robots" content="noindex">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 :root{
   --paper:oklch(98.5% .005 95);--ink:oklch(16% .005 270);--acid:oklch(95% .24 115);
   --mint:oklch(92% .13 175);--magenta:oklch(70% .27 330);--bone:oklch(96% .005 95);
   --bg:var(--paper);--fg:var(--ink);--muted:oklch(50% .005 270);--card:oklch(100% 0 0);
   --line:var(--ink);--input:oklch(90% .005 270);--error:oklch(57.7% .245 27.325);
-  --sel:var(--acid);--sel-fg:var(--ink);
+  --sel:var(--acid);--sel-fg:var(--ink);--focus:oklch(55% .25 330);
 }
 :root[data-theme="dark"]{
   --bg:var(--ink);--fg:var(--paper);--muted:oklch(72% .005 270);--card:oklch(21% .005 270);
-  --line:var(--paper);--input:oklch(32% .005 270);--error:oklch(70% .2 27);
+  --line:var(--paper);--input:oklch(32% .005 270);--error:oklch(70% .2 27);--focus:oklch(70% .27 330);
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -45,7 +43,8 @@ label.field{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospac
 label.field .opt{color:var(--muted);letter-spacing:.1em}
 input[type=text],input[type=email],textarea{width:100%;font:inherit;font-size:18px;color:var(--fg);background:var(--card);border:2px solid var(--line);border-radius:0;padding:12px 14px;outline:none}
 textarea{min-height:140px;resize:vertical}
-input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:focus-within{outline:3px solid var(--magenta);outline-offset:2px}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,.choice:focus-within,.sr-file:focus-visible+.drop{outline:3px solid var(--focus);outline-offset:2px}
+#step [tabindex="-1"]:focus{outline:none}
 .choices{display:grid;gap:10px}
 .choice{display:flex;align-items:center;gap:12px;border:2px solid var(--line);background:var(--card);padding:14px 16px;cursor:pointer;font-weight:500;min-height:52px}
 .choice input{position:absolute;opacity:0;pointer-events:none}
@@ -69,6 +68,12 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:focus-wi
 .back[hidden],.nav[hidden]{display:none}
 .note{font-size:13px;color:var(--muted);margin-top:22px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.sr-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+[data-field]{position:relative}
+.choice a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.note a{color:inherit}
+footer{max-width:680px;width:100%;margin:0 auto;padding:0 16px 24px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;letter-spacing:.15em;text-transform:uppercase}
+footer a{color:var(--fg);display:inline-block;padding:12px 0}
 .step{animation:in .2s ease}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.step{animation:none}.progress i{transition:none}}
@@ -79,14 +84,14 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:focus-wi
   <img class="logo" src="logo.svg" alt="VEE TATTOO" width="112" height="67">
   <div class="tools"><button type="button" class="theme" id="theme" aria-pressed="false" aria-label="Modo escuro / Dark mode"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
   <div class="lang" role="group" aria-label="Língua / Language">
-    <button type="button" data-lang="pt" aria-pressed="true">PT</button>
-    <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    <button type="button" data-lang="pt" aria-pressed="true" lang="pt-PT">PT</button>
+    <button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button>
   </div></div>
 </header>
 <main>
   <div class="progress" aria-hidden="true"><i id="bar"></i></div>
   <form id="form" novalidate autocomplete="on">
-    <div id="step" aria-live="polite"></div>
+    <div id="step"></div>
     <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <p class="error" id="error" role="alert"></p>
     <div class="nav">
@@ -95,6 +100,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,.choice:focus-wi
     </div>
   </form>
 </main>
+<footer><a id="privacy" href="privacidade.html">Privacidade</a></footer>
 <script>
 /* ===== Settings Vee can change ===== */
 const CONFIG = {
@@ -119,7 +125,10 @@ const T = {
     dropTitle:"Escolher ficheiros", dropHelp:"Imagens ou PDF, até 10 MB cada.", remove:"Remover",
     welcome:{meta:"Vee Mateus · Almada & Oslo", title:"Pedido de tatuagem",
       items:["Conta-me o máximo que conseguires.","Respondo em 24h com ideias, preço e datas.","A data só fica marcada com o sinal.","Mostro-te várias direções 1–2 dias antes da sessão, desenhadas sobre fotos tuas."],
-      note:"Uso estes dados só para responder ao teu pedido. Conto visitas de forma anónima, sem cookies."},
+      note:"Uso estes dados só para responder ao teu pedido. Conto visitas de forma anónima, sem cookies.", privacy:"Política de privacidade"},
+    agree:["Li a ","política de privacidade",". Autorizo o uso das minhas respostas e imagens, incluindo fotos do corpo, apenas para responder a este pedido."],
+    adult:"Tenho 18 anos ou mais.", mustAgree:"Para enviar, falta confirmares esta caixa.",
+    dark:"Modo escuro", footer:"Privacidade",
     email:{t:"O teu email?", h:"Só o uso para falarmos da tatuagem."},
     name:{t:"Como te chamas?", h:"E os teus pronomes, se quiseres partilhar.", name:"Nome", pron:"Pronomes"},
     where:{t:"Onde te queres tatuar?", o:{lisbon:"Almada / Lisboa",oslo:"Oslo",either:"Tanto faz"}},
@@ -151,7 +160,10 @@ const T = {
     dropTitle:"Choose files", dropHelp:"Images or PDF, up to 10 MB each.", remove:"Remove",
     welcome:{meta:"Vee Mateus · Almada & Oslo", title:"Tattoo request",
       items:["Tell me as much as you can.","I reply within 24h with ideas, price and dates.","Your date is booked once the deposit is paid.","I show you several directions 1–2 days before the session, drawn over photos of you."],
-      note:"I only use these details to reply to your request. Visits are counted anonymously, with no cookies."},
+      note:"I only use these details to reply to your request. Visits are counted anonymously, with no cookies.", privacy:"Privacy policy"},
+    agree:["I've read the ","privacy policy",". I agree to my answers and images, including photos of my body, being used only to reply to this request."],
+    adult:"I'm 18 or older.", mustAgree:"To send, please tick this box.",
+    dark:"Dark mode", footer:"Privacy",
     email:{t:"Your email?", h:"I'll only use it to talk about your tattoo."},
     name:{t:"What's your name?", h:"And your pronouns, if you'd like to share.", name:"Name", pron:"Pronouns"},
     where:{t:"Where would you like to get tattooed?", o:{lisbon:"Almada / Lisbon",oslo:"Oslo",either:"Either"}},
@@ -195,7 +207,7 @@ const STEPS = [
   {id:"when", fields:[{k:"when",type:"radio",req:true},{k:"dates",type:"text",label:"dates",opt:true}]},
   {id:"budget", fields:[{k:"budget",type:"radio",req:true}]},
   {id:"source", fields:[{k:"source",type:"radio",req:true},{k:"sourceDetail",type:"text",label:"detail",opt:true,showIf:a=>["instagram","friend","event","other"].includes(a.source)}]},
-  {id:"insta", fields:[{k:"instagram",type:"text",opt:true}]}
+  {id:"insta", fields:[{k:"instagram",type:"text",opt:true},{k:"agree",type:"agree",req:true},{k:"adult",type:"agree",req:true}]}
 ];
 
 /* ===== State ===== */
@@ -204,6 +216,10 @@ let lang = params.get("lang") || ((navigator.language||"").toLowerCase().startsW
 if (!T[lang]) lang = "pt";
 const A = {}; const FILES = {flashFiles:[], refFiles:[]};
 let idx = 0; let done = false; let preview = false; const startedAt = Date.now();
+let moveFocus = false;   // after Next/Back: put focus on the new step so screen readers read it
+let refocus = null;      // after a redraw caused by a choice: put focus back on that choice
+let byPointer = false;   // auto-advance only after a tap or click, never on keyboard (WCAG 3.2.2)
+const privacyHref = () => "privacidade.html" + (lang === "en" ? "#en" : "");
 if (params.get("from")) A.sourceDetail = params.get("from"); // e.g. ?from=reel-dec-collage
 
 const $ = s => document.querySelector(s);
@@ -230,6 +246,8 @@ const t = () => T[lang];
 function render(){
   document.documentElement.lang = lang === "pt" ? "pt-PT" : "en";
   document.querySelectorAll(".lang button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.lang===lang));
+  $("#theme").setAttribute("aria-label", t().dark);
+  $("#privacy").textContent = t().footer; $("#privacy").href = privacyHref();
   $("#error").textContent = "";
   const box = $("#step"); box.replaceChildren(); box.className = "step"; void box.offsetWidth;
   if (done) return renderDone(box);
@@ -241,20 +259,34 @@ function render(){
   if (s.id === "welcome"){
     track("step","welcome");
     const w = L.welcome;
-    box.append(el("p",{class:"meta",text:w.meta}), el("h1",{text:w.title}),
-      el("ol",{class:"intro"}, w.items.map(i=>el("li",{text:i}))), el("p",{class:"note",text:w.note}));
+    box.append(el("p",{class:"meta",text:w.meta}), el("h1",{text:w.title,tabindex:"-1"}),
+      el("ol",{class:"intro"}, w.items.map(i=>el("li",{text:i}))),
+      el("p",{class:"note"}, w.note+" ", el("a",{href:privacyHref(),text:w.privacy})));
+    afterRender(box);
     return;
   }
   track("step", s.id);
   const C = L[s.id];
-  box.append(el("p",{class:"meta",text:L.stepOf(idx,total)}), el("h2",{id:"q",text:C.t}));
+  box.append(el("p",{class:"meta",text:L.stepOf(idx,total)}), el("h2",{id:"q",text:C.t,tabindex:"-1"}));
   if (C.h) box.append(el("p",{class:"help",text:C.h}));
   if (s.id === "budget" && CONFIG.priceFrom && CONFIG.priceDay) box.append(el("p",{class:"help",text:C.anchor(CONFIG.priceFrom, CONFIG.priceDay)}));
   for (const f of s.fields){
     if (f.showIf && !f.showIf(A)) continue;
     box.append(renderField(f, C, L));
   }
-  const first = box.querySelector("input[type=text],input[type=email],textarea"); if (first && matchMedia("(hover:hover)").matches) first.focus({preventScroll:true});
+  afterRender(box);
+}
+
+/* Focus: back on the choice that caused a redraw, or on the new step after Next/Back. */
+function afterRender(box){
+  if (refocus){
+    const n = box.querySelector(`input[name="${refocus.k}"][value="${refocus.v}"]`); refocus = null;
+    if (n){ n.focus({preventScroll:true}); return; }
+  }
+  if (!moveFocus) return; moveFocus = false;
+  const first = box.querySelector("input[type=text],input[type=email],textarea");
+  if (first && matchMedia("(hover:hover)").matches) first.focus({preventScroll:true});
+  else { const h = box.querySelector("h1,h2"); h && h.focus({preventScroll:true}); }
 }
 
 function fieldLabel(f, C, L){
@@ -267,31 +299,44 @@ function renderField(f, C, L){
   if (f.type==="text"||f.type==="email"){
     const lab = fieldLabel(f,C,L); if (lab) wrap.append(lab);
     wrap.append(el("input",{type:f.type,id:"f_"+f.k,name:f.k,value:A[f.k]||"",autocomplete:f.ac||"off","aria-labelledby":f.label?null:"q",placeholder:C.ph||null,
-      oninput:e=>{A[f.k]=e.target.value; $("#error").textContent="";}}));
+      "aria-required":f.req?"true":null,"aria-describedby":"error",
+      oninput:e=>{A[f.k]=e.target.value; clearError();}}));
   } else if (f.type==="textarea"){
-    const ta = el("textarea",{id:"f_"+f.k,name:f.k,"aria-labelledby":"q",oninput:e=>{A[f.k]=e.target.value; $("#error").textContent="";}});
+    const ta = el("textarea",{id:"f_"+f.k,name:f.k,"aria-labelledby":"q","aria-required":f.req?"true":null,"aria-describedby":"error",oninput:e=>{A[f.k]=e.target.value; clearError();}});
     ta.value = A[f.k]||""; wrap.append(ta);
+  } else if (f.type==="agree"){
+    const input = el("input",{type:"checkbox",name:f.k,value:"yes",checked:!!A[f.k],"data-agree":true,"aria-required":"true","aria-describedby":"error"});
+    const words = f.k==="agree"
+      ? [L.agree[0], el("a",{href:privacyHref(),target:"_blank",rel:"noopener",text:L.agree[1]}), L.agree[2]]
+      : [L.adult];
+    const lab = el("label",{class:"choice check"+(A[f.k]?" on":""),style:"margin-top:12px"}, input, el("span",{class:"box","aria-hidden":"true"}), el("span",{}, words));
+    input.addEventListener("change", ()=>{ A[f.k]=input.checked; lab.classList.toggle("on", input.checked); clearError(); });
+    wrap.append(lab);
   } else if (f.type==="radio"||f.type==="check"){
-    const multi = f.type==="check"; const g = el("div",{class:"choices",role:multi?"group":"radiogroup","aria-labelledby":"q"});
+    const multi = f.type==="check"; const g = el("div",{class:"choices",role:multi?"group":"radiogroup","aria-labelledby":"q","aria-describedby":"error"});
+    g.addEventListener("pointerdown", ()=>{ byPointer = true; });
     for (const [val, txt] of Object.entries(C.o)){
       const on = multi ? (A[f.k]||[]).includes(val) : A[f.k]===val;
       const [main, sub] = Array.isArray(txt) ? txt : [txt];
       const input = el("input",{type:multi?"checkbox":"radio",name:f.k,value:val,checked:on});
       const lab = el("label",{class:"choice "+(multi?"check":"radio")+(on?" on":"")}, input, el("span",{class:"box","aria-hidden":"true"}), el("span",{}, main, sub?el("small",{text:sub}):null));
       input.addEventListener("change", ()=>{
-        $("#error").textContent="";
+        clearError();
+        const redraw = () => { refocus = {k:f.k, v:val}; render(); };
         if (multi){
           const cur = new Set(A[f.k]||[]);
-          if (input.checked && val==="open"){ A[f.k]=["open"]; return render(); } // "leave it to you" stands alone
+          if (input.checked && val==="open"){ A[f.k]=["open"]; return redraw(); } // "leave it to you" stands alone
           if (input.checked) cur.delete("open");
           if (input.checked){ if (f.max && cur.size>=f.max){ input.checked=false; $("#error").textContent=L.pickMax(f.max); return; } cur.add(val);} else cur.delete(val);
           const hadOpen = (A[f.k]||[]).includes("open");
           A[f.k]=[...cur]; lab.classList.toggle("on", input.checked);
-          if (val==="other" || hadOpen) return render(); // show or hide the "in your own words" box
+          if (val==="other" || hadOpen) return redraw(); // show or hide the "in your own words" box
         } else {
           A[f.k]=val; g.querySelectorAll(".choice").forEach(c=>c.classList.toggle("on", c.contains(input)));
-          if (f.k==="kind"||f.k==="source") { /* branching or conditional field: redraw */ render(); if (f.k==="kind") setTimeout(()=>go(1), 220); return; }
-          const s = visible()[idx]; if (s.fields.length===1) setTimeout(()=>go(1), 220);
+          // Tap or click: move on by itself. Keyboard (arrow keys, space): stay, the person presses Next.
+          const auto = byPointer; byPointer = false;
+          if (f.k==="kind"||f.k==="source") { /* branching or conditional field: redraw */ redraw(); if (f.k==="kind" && auto) setTimeout(()=>go(1), 220); return; }
+          const s = visible()[idx]; if (s.fields.length===1 && auto) setTimeout(()=>go(1), 220);
         }
       });
       g.append(lab);
@@ -299,14 +344,15 @@ function renderField(f, C, L){
     wrap.append(g);
   } else if (f.type==="files"){
     const lab = fieldLabel(f,C,L); if (lab) wrap.append(lab);
-    const input = el("input",{type:"file",id:"f_"+f.k,accept:"image/*,application/pdf",multiple:true,class:"hp"});
+    const input = el("input",{type:"file",id:"f_"+f.k,accept:"image/*,application/pdf",multiple:true,class:"sr-file",
+      "aria-describedby":"error","aria-required":f.req?"true":null});
     const drop = el("label",{class:"drop",for:"f_"+f.k}, el("strong",{text:L.dropTitle}), el("div",{class:"help",style:"margin:4px 0 0",text:L.dropHelp}));
     const list = el("ul",{class:"files"});
     const draw = () => { list.replaceChildren(...FILES[f.k].map((file,i)=>{
       const li = el("li",{}, file.type.startsWith("image/") ? el("img",{src:URL.createObjectURL(file),alt:file.name}) : file.name);
-      li.append(el("button",{type:"button","aria-label":L.remove+" "+file.name,text:"×",onclick:()=>{FILES[f.k].splice(i,1); draw();}})); return li; })); };
+      li.append(el("button",{type:"button","aria-label":L.remove+" "+file.name,text:"×",onclick:()=>{FILES[f.k].splice(i,1); draw(); input.focus();}})); return li; })); };
     input.addEventListener("change", ()=>{
-      $("#error").textContent="";
+      clearError();
       for (const file of input.files){
         if (FILES[f.k].length>=CONFIG.maxFiles){ $("#error").textContent=L.tooMany(CONFIG.maxFiles); break; }
         if (file.size>CONFIG.maxFileMB*1048576){ $("#error").textContent=L.tooBig(CONFIG.maxFileMB); continue; }
@@ -326,20 +372,26 @@ function validate(){
   for (const f of s.fields||[]){
     if (f.showIf && !f.showIf(A)) continue;
     const v = f.type==="files" ? FILES[f.k] : A[f.k];
-    const empty = v==null || (Array.isArray(v) ? v.length===0 : String(v).trim()==="");
-    if (f.req && empty){ return fail(L.required, f.k); }
+    const empty = f.type==="agree" ? !v : v==null || (Array.isArray(v) ? v.length===0 : String(v).trim()==="");
+    if (f.req && empty){ return fail(f.type==="agree" ? L.mustAgree : L.required, f.k); }
     if (f.type==="email" && !empty && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim())) return fail(L.email, f.k);
   }
   return true;
 }
-function fail(msg, k){ $("#error").textContent = msg; const n = document.querySelector(`[data-field="${k}"] input:not(.hp), [data-field="${k}"] textarea, [data-field="${k}"] .drop`); n && n.focus && n.focus(); return false; }
+function fail(msg, k){
+  $("#error").textContent = msg;
+  const box = document.querySelector(`[data-field="${k}"]`);
+  box && box.querySelectorAll("input,textarea,[role=radiogroup],[role=group]").forEach(n=>n.setAttribute("aria-invalid","true"));
+  const n = box && box.querySelector("input:not(.hp), textarea"); n && n.focus(); return false;
+}
+function clearError(){ $("#error").textContent = ""; document.querySelectorAll("[aria-invalid]").forEach(n=>n.removeAttribute("aria-invalid")); }
 
 function go(dir){
   if (dir>0 && !validate()) return;
   const steps = visible();
   if (dir>0 && idx === steps.length-1) return submit();
   idx = Math.max(0, Math.min(steps.length-1, idx+dir));
-  render(); window.scrollTo({top:0});
+  moveFocus = true; render(); window.scrollTo({top:0});
 }
 
 /* Resize photos before upload so phone pictures stay small. */
@@ -376,7 +428,8 @@ async function submit(){
         styles:A.kind==="guide"?picks("styles"):"", topics:A.kind==="guide"?picks("topics"):"",
         colour:s?"":A.colour||"", placement:A.placement||"", when:A.when, dates:A.dates||"", budget:A.budget,
         source:A.source, sourceDetail:["instagram","friend","event","other"].includes(A.source)||params.get("from")?A.sourceDetail||"":"",
-        instagram:A.instagram||""
+        instagram:A.instagram||"",
+        consent: A.agree && A.adult ? "Agreed to privacy notice v2026-12-15 (data incl. body photos used only to reply), confirmed 18+" : ""
       },
       files: await Promise.all((s?FILES.flashFiles:FILES.refFiles).map(prepare))
     };
@@ -384,7 +437,7 @@ async function submit(){
     const out = await res.json().catch(()=>({}));
     if (!res.ok || !out.ok) throw new Error(out.error||res.status);
     track("submit","done");
-    done = true; $(".nav").hidden = true; $("#bar").style.width="100%"; render();
+    done = true; $(".nav").hidden = true; $("#bar").style.width="100%"; moveFocus = true; render();
   } catch(e){
     track("error", visible()[idx].id);
     console.error(e); $("#error").textContent = L.sendFail; btn.disabled=false; btn.textContent=L.send;
@@ -393,8 +446,9 @@ async function submit(){
 
 function renderDone(box){
   const D = t().done;
-  box.append(el("h1",{text:D.t}), el("p",{class:"help",text:D.p}), el("p",{text:D.sign}));
+  box.append(el("h1",{text:D.t,tabindex:"-1"}), el("p",{class:"help",text:D.p}), el("p",{text:D.sign}));
   if (preview) box.append(el("p",{class:"note",text:t().notSet}));
+  afterRender(box);
 }
 
 $("#form").addEventListener("submit", e=>{ e.preventDefault(); go(1); });
@@ -403,7 +457,7 @@ document.querySelectorAll(".lang button").forEach(b=>b.addEventListener("click",
 let savedTheme = "light"; try{ savedTheme = localStorage.getItem("theme") || "light"; }catch{}
 setTheme(savedTheme);
 $("#theme").addEventListener("click", ()=>setTheme(document.documentElement.dataset.theme==="dark" ? "light" : "dark"));
-document.addEventListener("keydown", e=>{ if (e.key==="Enter" && e.target.tagName==="TEXTAREA" && (e.metaKey||e.ctrlKey)) { e.preventDefault(); go(1);} });
+document.addEventListener("keydown", e=>{ byPointer = false; if (e.key==="Enter" && e.target.tagName==="TEXTAREA" && (e.metaKey||e.ctrlKey)) { e.preventDefault(); go(1);} });
 render();
 </script>
 </body>

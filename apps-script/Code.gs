@@ -47,8 +47,16 @@ const COLUMNS = [
   ['sessionDate', 'Session date'],
   ['deposit', 'Deposit (€)'],
   ['depositDate', 'Deposit paid on'],
-  ['notes', 'Notes']
+  ['notes', 'Notes'],
+  // Added 15 Dec 2026: what the person ticked before sending (privacy notice + 18+).
+  ['consent', 'Consent']
 ];
+
+// Limits against someone flooding the form (rows, Drive space, email quota).
+const MAX_REQUESTS_PER_HOUR = 15;
+const MAX_EVENTS_PER_HOUR = 1500;
+// Anonymous step events older than this are deleted by cleanUpOldEvents().
+const EVENTS_KEEP_DAYS = 90;
 
 // Codes from the form, written to the sheet in plain English.
 const LABELS = {
@@ -66,13 +74,18 @@ const LABELS = {
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
-    if (body.type === 'event') return logEvent(body);
+    if (body.type === 'event') {
+      if (overLimit('events', MAX_EVENTS_PER_HOUR)) return json({ ok: false, error: 'busy' });
+      return logEvent(body);
+    }
 
     // Spam guard: hidden field filled in, or sent faster than a person could.
     if (body.website || (body.elapsed && body.elapsed < 8000)) return json({ ok: true });
 
     const a = body.answers || {};
     if (!a.email || !a.name || !a.placement) return json({ ok: false, error: 'missing' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean(a.email))) return json({ ok: false, error: 'email' });
+    if (overLimit('requests', MAX_REQUESTS_PER_HOUR)) return json({ ok: false, error: 'busy' });
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -126,6 +139,35 @@ function logEvent(b) {
   return json({ ok: true });
 }
 
+/** Counts calls per hour in the script cache. True when the limit is reached. */
+function overLimit(kind, max) {
+  const cache = CacheService.getScriptCache();
+  const key = kind + ':' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMddHH');
+  const n = Number(cache.get(key) || 0);
+  if (n >= max) return true;
+  cache.put(key, String(n + 1), 3700);
+  return false;
+}
+
+/** Deletes anonymous step events older than EVENTS_KEEP_DAYS. Runs daily once installCleanUp() was run. */
+function cleanUpOldEvents() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Events');
+  if (!sh || sh.getLastRow() < 2) return;
+  const cutoff = new Date(Date.now() - EVENTS_KEEP_DAYS * 864e5);
+  const times = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  let old = 0;
+  while (old < times.length && times[old][0] instanceof Date && times[old][0] < cutoff) old++;
+  if (old) sh.deleteRows(2, old);
+}
+
+/** Run once from the editor: makes cleanUpOldEvents run every night. */
+function installCleanUp() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'cleanUpOldEvents')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('cleanUpOldEvents').timeBased().everyDays(1).atHour(4).create();
+  cleanUpOldEvents();
+}
+
 function doGet() {
   return ContentService.createTextOutput('Vee Tattoo form backend is running.');
 }
@@ -139,6 +181,12 @@ function getSheet() {
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, COLUMNS.length).setFontWeight('bold');
     sheet.getRange('A:A').setNumberFormat('yyyy-mm-dd hh:mm');
+  }
+  // Older sheets: add headers for columns added later (e.g. Consent) at the end.
+  const width = sheet.getLastColumn();
+  if (width < COLUMNS.length) {
+    sheet.getRange(1, width + 1, 1, COLUMNS.length - width)
+      .setValues([COLUMNS.slice(width).map(c => c[1])]).setFontWeight('bold');
   }
   return sheet;
 }
@@ -169,7 +217,7 @@ function getFolder() {
 
 // The answers in reading order, with the labels Vee sees in the email and PDF.
 const READ_ORDER = ['name', 'pronouns', 'email', 'instagram', 'where', 'live', 'kind', 'flash', 'idea', 'about',
-  'styles', 'topics', 'colour', 'placement', 'when', 'dates', 'budget', 'source', 'sourceDetail'];
+  'styles', 'topics', 'colour', 'placement', 'when', 'dates', 'budget', 'source', 'sourceDetail', 'consent'];
 
 function label(key, value) {
   const v = clean(value);
