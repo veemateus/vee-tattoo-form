@@ -46,3 +46,10 @@ Track a post: link to the form with `?from=` and a name, e.g. `book.veemateus.ta
 It lands in the "Which post / who" column.
 
 If you edit `Code.gs` later, use **Deploy → Manage deployments → Edit → New version** so the URL stays the same.
+
+## Privacy and accessibility (15 Dec 2026)
+- Fonts are served from `fonts/` (no calls to Google Fonts, so visitors' IP addresses don't go to Google).
+- The last step has two required boxes: consent to the privacy policy (incl. body photos) and 18+. What was ticked goes to the "Consent" column.
+- `privacidade.html` is the privacy policy for the form and the Instagram automation. Keep it true: if a new service starts handling leads, add it there.
+- `Code.gs` limits requests to 15 an hour and step events to 1500 an hour, and `cleanUpOldEvents` deletes anonymous step events after 90 days.
+  After pasting a new `Code.gs`, run **installCleanUp** once from the editor, then deploy a **New version** (see above).
